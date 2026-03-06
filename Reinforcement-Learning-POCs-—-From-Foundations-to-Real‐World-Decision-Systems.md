@@ -296,7 +296,7 @@ This models the long-term effect of marketing decisions on customer behavior.
 
 Customer behavior evolves over time depending on marketing actions.
 
-Transition probability:
+**Transition probability:**
 
 $P(s_{t+1} \mid s_t, a_t)$
 
@@ -307,3 +307,226 @@ Where:
 * $s_{t+1}$ : Next state
 * $P$ : Transition probability
 
+**Policy Representation**
+
+The policy defines the probability of selecting an action given a state.
+
+$\pi_\theta(a \mid s)$
+
+Where:
+
+* $s$ = state
+* $a$ = action
+* $\theta$ = policy parameters
+
+In the implementation:
+
+$\theta \in \mathbb{R}^{|A| \times |S|}$
+
+Where:
+
+* $\theta$ : Policy parameter matrix
+* $\mathbb{R}$ : Real number space
+
+**Softmax Policy**
+
+The policy uses the Softmax function to convert parameters into probabilities.
+
+$\pi_\theta(a \mid s) =
+\frac{e^{\theta_{a,s}}}{\sum_{a'} e^{\theta_{a',s}}}$
+
+Where:
+
+* $\pi_\theta(a \mid s)$ : Probability of choosing action $a$ in state $s$
+* $\theta_{a,s}$ : Policy parameter associated with action $a$ and state $s$
+* $e$ : Exponential function
+* $\sum_{a'}$ : Sum over all possible actions
+* $a'$ : Index representing each possible action
+
+**Practical Meaning**
+
+* $a=0$ : Do not give coupon
+* $a=1$ : Give coupon
+
+The softmax policy determines how likely the agent is to choose each action in a given customer state.
+
+Example
+
+**Policy Action Probabilities**
+
+The learned policy determines the probability of selecting each action for a given state.
+
+| State | P(No Coupon) | P(Give Coupon) |
+|------|--------------|----------------|
+| Neutral | 0.45 | 0.55 |
+| Coupon Addict | 0.80 | 0.20 |
+| Normal Buyer | 0.70 | 0.30 |
+
+**Discounted Return**
+
+The long-term reward is measured using discounted return.
+
+$G_t = r_t + \gamma r_{t+1} + \gamma^2 r_{t+2} + \dots$
+
+where: 
+
+| Symbol | Meaning |
+|------|------|
+| $G_t$ | Total discounted return starting at time $t$ |
+| $r_t$ | Reward received at time step $t$ |
+| $\gamma$ | Discount factor (0 ≤ γ ≤ 1) |
+| $r_{t+1}, r_{t+2}$ | Future rewards |
+
+> The discount factor $\gamma$ reduces the importance of rewards that occur further in the future.
+
+> This ensures the agent balances **short-term rewards** and **long-term rewards** when learning an optimal policy.
+
+> The discount factor used in training is $\gamma = 0.95$.
+
+> The discount factor controls how much the agent values **future rewards** compared to **immediate rewards**.
+
+A value close to **1** means the agent cares about **long-term outcomes**, while a value close to **0** makes the agent focus only on **immediate rewards**.
+
+**REINFORCE Gradient**
+
+$\nabla_{\theta} J(\theta) =
+\mathbb{E}\left[
+\nabla_{\theta} \log \pi_{\theta}(a|s) \; G_t
+\right]$
+
+where: 
+
+| Symbol | Meaning |
+|------|------|
+| $\nabla_{\theta}$ | Gradient with respect to policy parameters |
+| $J(\theta)$ | Expected cumulative reward (objective function) |
+| $\pi_{\theta}(a \mid s)$ | Policy probability of taking action $a$ in state $s$ |
+| $\log \pi_{\theta}(a \mid s)$ | Log probability of the selected action |
+| $G_t$ | Discounted return from time step $t$ |
+| $\mathbb{E}$ | Expectation over trajectories |
+
+Interpretation:
+
+Actions that produce higher returns become more likely.
+
+**Gradient Update in the Implementation**
+
+$\nabla = \text{OneHot}(a) - \pi_{\theta}(a \mid s)$
+
+where:
+
+* ∇ (Nabla) : Gradient operator used to compute how the policy parameters should be updated during training
+* OneHot(a) : One-hot encoded vector representing the selected action
+* πθ(a | s) : Probability of taking action a given state s under policy parameter θ
+* s : Current state observed by the agent
+
+Interpretation
+
+The gradient measures the difference between:
+
+the actual action taken
+
+the policy’s predicted probability distribution
+
+If an action should occur more often, the gradient increases its probability.
+
+If an action should occur less often, the gradient decreases its probability.
+
+
+**Gradient Update**
+
+Implementation computes:
+
+_gradient = one_hot(action)-policy_probabilities_
+
+Then updates parameters:
+
+$\theta = \theta + \alpha \cdot G_t \cdot \text{gradient}$
+
+where:
+
+* $\theta$ : Policy parameter matrix that the model learns
+* $\alpha$ : Learning rate controlling how big the update step is
+* $G_t$ : Discounted return from time step t
+* gradient : Direction in which the policy parameters should change
+
+**Training Process**
+
+Training consists of repeated episodes of customer interactions.
+
+Steps:
+
+1. Reset environment to initial state
+2. Agent selects action using policy
+3. Environment returns reward and next state
+4. Episode trajectory is stored
+5. Policy updated using REINFORCE
+
+Training configuration:
+
+| Parameter | Value |
+|----------|------|
+| Episodes | 3000 |
+| Steps per episode | 50 |
+
+**Strategy Evaluation**
+
+After training, the learned policy is compared with two baseline strategies.
+
+Strategy 1 — Always Give Coupon
+
+> Coupons are issued every time.
+
+Strategy 2 — Never Give Coupon
+
+> Coupons are never issued.
+
+Strategy 3 — RL Optimized Policy
+
+> Agent decides based on learned policy.
+
+The performance metric is:
+
+$\text{AverageProfit} = \frac{\text{TotalProfit}}{\text{Steps}}$
+
+Where
+
+| Symbol | Meaning |
+|------|------|
+| **TotalProfit** | Total reward accumulated during evaluation |
+| **Steps** | Number of environment steps during evaluation |
+| **AverageProfit** | Profit earned per step |
+
+**Explanation**
+
+During evaluation, the agent interacts with the environment for a fixed number of steps.
+
+At each step the agent may earn a reward depending on:
+- Whether the customer purchases
+- Whether a coupon was issued
+
+The total profit accumulated across all steps is then divided by the number of steps to compute the **average profit per interaction**.
+
+This allows fair comparison between different strategies such as:
+
+- RL optimized policy
+- Always give coupon
+- Never give coupon
+
+**Learned Decision Policy**
+
+Example policy learned by the agent:
+
+| Customer State | Action |
+|----------------|--------|
+| Neutral | GiveCoupon |
+| CouponAddict | GiveCoupon |
+| NormalBuyer | NoCoupon |
+
+Insights
+
+* For Neutral customers, the agent learns that issuing a coupon increases conversion probability.
+* For CouponAddict customers, coupons are necessary to trigger purchases.
+* For NormalBuyer customers, coupons are unnecessary and reduce profit margin, so the agent avoids giving them.
+
+This demonstrates how RL learns profit-maximizing decisions rather than blindly issuing coupons.
