@@ -235,20 +235,14 @@ The probability that a customer makes a purchase depends on:
 
 Example
 
-**State  ||           Action    ||    Purchase Probability**
-
-Neutral ||         NoCoupon  ||           0.20
-
-Neutral ||         GiveCoupon ||          0.45
-
-CouponAddict  ||   NoCoupon       ||      0.05
-
-CouponAddict  ||   GiveCoupon     ||      0.60
-
-NormalBuyer   ||   NoCoupon     ||        0.65
-
-NormalBuyer   ||   GiveCoupon     ||      0.70
-
+| State | Action | Purchase Probability |
+|------|------|------|
+| Neutral | NoCoupon | 0.20 |
+| Neutral | GiveCoupon | 0.45 |
+| CouponAddict | NoCoupon | 0.05 |
+| CouponAddict | GiveCoupon | 0.60 |
+| NormalBuyer | NoCoupon | 0.65 |
+| NormalBuyer | GiveCoupon | 0.70 |
 
 **Interpretation**
 
@@ -281,13 +275,11 @@ Coupon cost = 3
 
 Therefore:
 
-**Scenario || Reward**
-
-Purchase without coupon || 10
-
-Purchase with coupon || 7
-
-No purchase || 0
+| Scenario | Reward |
+|---------|--------|
+| Purchase without coupon | 10 |
+| Purchase with coupon | 7 |
+| No purchase | 0 |
 
 This models the long-term effect of marketing decisions on customer behavior.
 
