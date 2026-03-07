@@ -44,7 +44,9 @@ The learning process follows a repeated cycle:
 
 In reinforcement learning, the environment evolves according to:
     
-$s_{t+1} = P(s_t, a_t)$
+$$
+s_{t+1} = P(s_t, a_t)
+$$
 
 Where:
 
@@ -59,7 +61,9 @@ This equation represents how the environment evolves over time.
 
 The agent receives a reward:
 
-$r_t = R(s_t, a_t)$
+$$
+r_t = R(s_t, a_t)
+$$
 
 Where:
 
@@ -89,7 +93,9 @@ Demonstrate how an agent improves performance across episodes through trial-and-
 
 The key learning signal is the Return.
 
-$G_t = r_t + \gamma r_{t+1} + \gamma^2 r_{t+2} + ...$
+$$
+G_t = r_t + \gamma r_{t+1} + \gamma^2 r_{t+2} + ...
+$$
 
 Return represents the total future reward an agent expects to receive.
 
@@ -101,7 +107,8 @@ Where:
 
 The discount factor satisfies:
 
-$0 \leq \gamma \leq 1$
+$$0 \leq \gamma \leq 1
+$$
 
 Future rewards are discounted because immediate rewards are usually more valuable.
 
@@ -131,7 +138,9 @@ Formally model reinforcement learning problems using the Markov Decision Process
 
 An MDP is defined as the tuple:
 
-$(S, A, P, R, \gamma)$
+$$
+(S, A, P, R, \gamma)
+$$
 
 **Components of MDP**
 
@@ -148,7 +157,8 @@ The Markov Property states that the future state depends only on the current sta
 
 **Mathematically:**
 
-$P(s_{t+1} \mid s_t, a_t)$
+$$P(s_{t+1} \mid s_t, a_t)
+$$
 
 * $s_t$ → current state
 * $a_t$ → action taken at time $t$
@@ -194,7 +204,9 @@ Therefore, the business must determine:
 
 The problem is modeled as a Markov Decision Process (MDP):
 
-$(S, A, P, R, \gamma)$
+$$
+(S, A, P, R, \gamma)
+$$
 
 **Components of MDP**
 
@@ -290,7 +302,9 @@ Customer behavior evolves over time depending on marketing actions.
 
 **Transition probability:**
 
-$P(s_{t+1} \mid s_t, a_t)$
+$$
+P(s_{t+1} \mid s_t, a_t)
+$$
 
 Where:
 
@@ -303,7 +317,9 @@ Where:
 
 The policy defines the probability of selecting an action given a state.
 
-$\pi_\theta(a \mid s)$
+$$
+\pi_\theta(a \mid s)
+$$
 
 Where:
 
@@ -313,7 +329,9 @@ Where:
 
 In the implementation:
 
-$\theta \in \mathbb{R}^{|A| \times |S|}$
+$$
+\theta \in \mathbb{R}^{|A| \times |S|}
+$$
 
 Where:
 
@@ -324,8 +342,10 @@ Where:
 
 The policy uses the Softmax function to convert parameters into probabilities.
 
-$\pi_\theta(a \mid s) =
-\frac{e^{\theta_{a,s}}}{\sum_{a'} e^{\theta_{a',s}}}$
+$$
+\pi_\theta(a \mid s) =
+\frac{e^{\theta_{a,s}}}{\sum_{a'} e^{\theta_{a',s}}}
+$$
 
 Where:
 
@@ -358,7 +378,9 @@ The learned policy determines the probability of selecting each action for a giv
 
 The long-term reward is measured using discounted return.
 
-$G_t = r_t + \gamma r_{t+1} + \gamma^2 r_{t+2} + \dots$
+$$
+G_t = r_t + \gamma r_{t+1} + \gamma^2 r_{t+2} + \dots
+$$
 
 where: 
 
@@ -381,10 +403,12 @@ A value close to **1** means the agent cares about **long-term outcomes**, while
 
 **REINFORCE Gradient**
 
-$\nabla_{\theta} J(\theta) =
+$$
+\nabla_{\theta} J(\theta) =
 \mathbb{E}\left[
 \nabla_{\theta} \log \pi_{\theta}(a|s) \; G_t
-\right]$
+\right]
+$$
 
 where: 
 
@@ -403,7 +427,9 @@ Actions that produce higher returns become more likely.
 
 **Gradient Update in the Implementation**
 
-$\nabla = \text{OneHot}(a) - \pi_{\theta}(a \mid s)$
+$$
+\nabla = \text{OneHot}(a) - \pi_{\theta}(a \mid s)
+$$
 
 where:
 
@@ -433,7 +459,9 @@ _gradient = one_hot(action)-policy_probabilities_
 
 Then updates parameters:
 
-$\theta = \theta + \alpha \cdot G_t \cdot \text{gradient}$
+$$
+\theta = \theta + \alpha \cdot G_t \cdot \text{gradient}
+$$
 
 where:
 
@@ -479,7 +507,9 @@ Strategy 3 — RL Optimized Policy
 
 The performance metric is:
 
-$\text{AverageProfit} = \frac{\text{TotalProfit}}{\text{Steps}}$
+$$
+\text{AverageProfit} = \frac{\text{TotalProfit}}{\text{Steps}}
+$$
 
 Where
 
@@ -522,3 +552,346 @@ Insights
 * For NormalBuyer customers, coupons are unnecessary and reduce profit margin, so the agent avoids giving them.
 
 This demonstrates how RL learns profit-maximizing decisions rather than blindly issuing coupons.
+
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+
+## POC-05: Product Recommendation using Epsilon-Greedy (Revenue Optimization)
+
+**Objective**
+
+This proof-of-concept demonstrates how Reinforcement Learning (Multi-Armed Bandit) can be used to learn which product to recommend to maximize expected revenue.
+
+Instead of optimizing clicks, the agent learns to optimize revenue per recommendation.
+
+Key idea:
+
+Expected Revenue = Click Through Rate × Product Price
+
+The agent gradually learns which product generates the highest revenue per recommendation.
+
+**Retail Scenario**
+
+> A retail platform recommends one product to a customer.
+
+> The system observes whether the customer clicks and purchases.
+
+Each product has:
+* A click probability (CTR)
+* A price
+* A resulting expected revenue
+
+The agent must **learn which product maximizes revenue**.
+
+**Product Catalog**
+
+| Product      | Price (₹) | True CTR | Expected Revenue |
+|--------------|-----------|----------|------------------|
+| Electronics  | 8000      | 0.45     | 3600             |
+| Clothing     | 2500      | 0.30     | 750              |
+| Books        | 500       | 0.20     | 100              |
+| Sports       | 5000      | 0.35     | 1750             |
+| Home Decor   | 9000      | 0.25     | 2250             |
+
+Where:
+
+CTR = probability that a customer clicks and purchases
+
+Expected Revenue = CTR × Price
+
+Example:
+
+Expected revenue for Electronics:
+
+**E[R] = 0.45 × 8000 = 3600**
+
+The optimal product is the one with maximum expected revenue.
+
+**Multi-Armed Bandit Formulation**
+
+The problem can be formulated as a K-armed bandit.
+
+At each step *t*:
+- Agent selects a product \(a_t\)
+- Customer either clicks or does not click
+- Revenue is observed
+- Agent updates its estimate
+
+Goal:
+
+Maximize total revenue over time
+
+**Reward Function**
+
+The reward at time step \(t\) is defined as:
+
+$$
+R_t = \text{Price}(a_t)$ if customer clicks, otherwise $0
+$$
+
+Where:
+
+- \(R_t\) = reward at step \(t\)  
+- \(a_t\) = recommended product
+
+**Expected Revenue**
+
+For each product \(a\):
+
+$$
+E[R_a] = CTR_a \times Price_a
+$$
+
+Where:
+
+- \(CTR_a\) = click probability of product \(a\)  
+- \(Price_a\) = price of product \(a\)
+
+**Optimal Product Selection**
+
+The optimal product is the one that maximizes expected revenue:
+
+$$
+a^* = \arg\max_{a} E[R_a]
+$$
+
+**Epsilon-Greedy Policy**
+
+The agent follows the **ε-greedy strategy**.
+
+At each step:
+
+- With probability **ε** → **Explore** (choose a random product)
+- With probability **1 − ε** → **Exploit** (choose the best product)
+
+**Mathematical Formulation**
+
+$$
+a_t = 
+\text{random product with probability } \epsilon,
+\ \text{otherwise } \arg\max_a Q(a)
+$$
+
+Where:
+
+- \(a_t\) = product selected at step \(t\)  
+- \(Q(a)\) = estimated revenue for product \(a\)
+
+**Revenue Estimation (Incremental Mean)**
+
+The agent estimates the **expected revenue per product**.
+
+After each recommendation, the estimated value is updated using the **incremental mean formula**:
+
+$$
+Q_{n+1}(a) = Q_n(a) + \frac{1}{N(a)} \left(R - Q_n(a)\right)
+$$
+
+Where:
+
+- \(Q(a)\) = estimated revenue for product \(a\)  
+- \(N(a)\) = number of times product \(a\) has been recommended  
+- \(R\) = observed revenue from the recommendation  
+
+**Convergence**
+
+Over time, the estimate converges to the true expected revenue:
+
+$$
+Q(a) \rightarrow CTR_a \times Price_a
+$$
+
+Thus, the agent eventually learns the **true expected revenue of each product**.
+
+**Exploration Strategies**
+
+Three exploration strategies are tested.
+
+**1. Fixed Epsilon**
+
+The exploration rate remains constant.
+
+$$
+\epsilon = 0.10
+$$
+
+Meaning the agent explores **10% of the time throughout training**.
+
+**2. Linear Epsilon Decay**
+
+Exploration gradually decreases over time.
+
+$$
+\epsilon_t =
+\max\left(
+\epsilon_{min},
+\epsilon_{start} - \frac{t}{T}(\epsilon_{start} - \epsilon_{min})
+\right)
+$$
+
+Where:
+
+- \(t\) = current step  
+- \(T\) = total training steps  
+- \(\epsilon_{start}\) = initial exploration rate  
+- \(\epsilon_{min}\) = minimum exploration rate  
+
+---
+
+**3. Exponential Decay**
+
+Exploration decreases exponentially over time.
+
+$$
+\epsilon_t =
+\max\left(
+\epsilon_{min},
+\epsilon_{start} \times decay^{t}
+\right)
+$$
+
+Example:
+
+epsilon_start = 1.0
+decay = 0.995
+
+This allows **rapid early exploration followed by strong exploitation**.
+
+**Regret Calculation**
+
+Regret measures the lost revenue caused by selecting sub-optimal products instead of the optimal one.
+
+**Instantaneous Regret**
+
+The regret at time step ''t'' is defined as:
+
+$$
+Regret_t = \mathbb{E}[R_{optimal}] - R_t
+$$
+
+Where:
+* $E[R_{optimal}]$ is the expected reward (revenue) from the optimal product.
+* $R_t$ is the reward received at time step ''t''.
+
+**Cumulative Regret**
+
+Total regret accumulated over ''T'' time steps is given by:
+
+$$
+Regret_{total} = \sum_{t=1}^{T} (E[R_{optimal}] - R_t)
+$$
+
+A lower cumulative regret indicates that the agent quickly learns to select the optimal product and avoids sub-optimal decisions.
+
+**Environment Simulation**
+
+The environment simulates customer behavior when products are shown to users.
+
+**Click Generation**
+
+For each product, a click event is generated using a Bernoulli distribution:
+
+$Click \sim Bernoulli(CTR)$
+
+This means that the probability of a user clicking the product is equal to its click-through rate (CTR):
+
+$P(click) = CTR$
+
+**Revenue Generation**
+
+If the user clicks the product:
+
+$Revenue = Price$
+
+If the user does not click the product:
+
+$Revenue = 0$
+
+Thus, revenue is only generated when a click occurs.
+
+**Metrics Tracked**
+* During training we track:
+* Recommended product
+* Click event
+* Revenue per step
+* Cumulative revenue
+* Total clicks
+* Cumulative regret
+* Exploration vs exploitation
+
+**Training Setup**
+
+Training runs for:
+
+Total steps = 5000
+
+Three strategies are compared:
+* Fixed ε
+* Linear decay
+* Exponential decay
+
+The agent learns which product maximizes expected revenue.
+
+**Key Insights**
+
+**1 Revenue vs Click Optimization**
+
+Many recommender systems optimize clicks, but this POC shows that optimizing revenue leads to different decisions.
+
+Example
+
+Consider two example products:
+
+{| class="wikitable"
+|-
+! Product !! CTR !! Price
+|-
+| Books || High || Low
+|-
+| Electronics || Moderate || High
+|}
+
+Although books have a higher click-through rate (CTR), electronics have a much higher price.  
+The agent therefore learns to prefer electronics because the expected revenue depends on both CTR and price.
+
+**Expected Revenue**
+
+The expected revenue of a product is calculated as:
+
+$$
+Revenue = CTR \times Price
+$$
+
+Since electronics have a higher price, the product may generate greater expected revenue even with a lower CTR.
+
+
+**2 Exploration is Necessary**
+
+Without exploration the agent may never discover the optimal product.
+
+**3 Decaying Exploration Works Better**
+
+Decay strategies often perform better because:
+
+* Early stage → exploration
+* Later stage → exploitation
+
+Final Learning Outcome
+
+After sufficient training, the estimated action-value function converges toward the expected revenue of each product.
+
+$$
+Q(a) \approx CTR_a \times Price_a
+$$
+
+Where:
+* $CTR_a$ is the click-through rate of product *a*.
+* $Price_a$ is the price of product *a*.
+
+As learning progresses, the agent updates its value estimates based on observed rewards.  
+Eventually, the estimated value <math>Q(a)</math> approaches the true expected revenue for each product.
+
+As a result, the agent correctly identifies and consistently selects the product that generates the highest expected revenue.
+
+**Key takeaway**
+
+Optimizing expected revenue instead of clicks allows the recommender system to make more profitable recommendations.
