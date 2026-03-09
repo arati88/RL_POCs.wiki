@@ -895,3 +895,414 @@ As a result, the agent correctly identifies and consistently selects the product
 **Key takeaway**
 
 Optimizing expected revenue instead of clicks allows the recommender system to make more profitable recommendations.
+
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+
+## POC-06: Stock Trading using Policy Gradient (REINFORCE + Value Baseline)
+
+**Overview**
+
+This Proof-of-Concept demonstrates how Reinforcement Learning can learn trading behaviour in a simulated stock market.
+
+The agent learns:
+* When to BUY
+* When to SELL
+* When to HOLD
+
+using continuous market indicators and policy gradient learning.
+
+Unlike value-based methods (like Q-Learning), this model directly learns a policy:
+
+$\pi(a \mid s)$
+
+which outputs probabilities of trading actions.
+
+**Problem**
+
+**Goal**
+
+Maximize portfolio value over time by learning profitable trading decisions.
+
+The agent interacts with a simulated trending market generated using Geometric Brownian Motion (GBM).
+
+Actions available:
+
+{| class="wikitable"
+! Action !! Meaning
+|-
+| 0 || HOLD
+|-
+| 1 || BUY
+|-
+| 2 || SELL
+|}
+
+Reinforcement Learning Formulation
+
+The trading problem follows the standard Markov Decision Process (MDP) framework.
+
+State
+
+$s_t = [\text{return}, \text{RSI}, \text{MA ratio}, \text{position}, \text{unrealized PnL}]$
+
+The agent observes 5 continuous indicators:
+
+{| class="wikitable"
+! Feature !! Meaning
+|-
+| Price return || Short-term momentum
+|-
+| RSI || Overbought / oversold signal
+|-
+| MA ratio || Trend indicator
+|-
+| Position || Whether stock is held
+|-
+| Unrealized PnL || Current profit or loss
+|}
+
+Because these values are continuous, a Q-table becomes infeasible.
+
+Example:
+
+10^5 possible states × 3 actions
+
+Therefore we use a Neural Network Policy.
+
+**Market Simulation (Trending GBM)**
+
+The market price follows a Geometric Brownian Motion model with trend regimes.
+
+The price evolves as:
+
+$P_{t+1} = P_t \times e^{r_t}$
+
+| Term | Meaning |
+|-----|--------|
+| $P_t$ | **Current price** of the asset at time step $t$ |
+| $P_{t+1}$ | **Next price** of the asset at time step $t+1$ |
+| $r_t$ | **Log return** (continuously compounded return) at time $t$ |
+| $e$ | **Euler's number (~2.718)**, used because returns are modeled exponentially |
+| $e^{r_t}$ | **Growth factor** that determines how much the price changes |
+
+Where the return is:
+
+$r_t = \mu - \frac{1}{2}\sigma^2 + \sigma \epsilon_t$
+
+| Symbol | Meaning |
+|------|---------|
+| $\mu$ | Drift (overall trend of the return) |
+| $\sigma$ | Volatility (standard deviation of returns) |
+| $\epsilon_t \sim N(0,1)$ | Random noise drawn from a standard normal distribution |
+
+This creates realistic stochastic price movement.
+
+Momentum Indicator: RSI
+
+The Relative Strength Index (RSI) measures momentum.
+
+$$
+RSI = 1 - \frac{1}{1 + RS}
+$$
+
+where
+
+$$
+RS = \frac{\text{Average Gain}}{\text{Average Loss}}
+$$
+
+Interpretation:
+
+| RSI Value | Meaning |
+|----------|---------|
+| $RSI > 0.7$ | Overbought |
+| $RSI < 0.3$ | Oversold |
+
+**Trend Indicator: Moving Average Ratio**
+
+The agent also observes the distance from the 20-day moving average.
+
+$$
+MA\ Ratio = \frac{MA_{20}}{Price} - 1
+$$
+
+Example
+
+| Price | MA20 | Ratio |
+|------|------|-------|
+| 105 | 100 | +5% (uptrend) |
+| 95 | 100 | −5% (downtrend) |
+
+**Policy Network (Actor)**
+
+The agent uses a Neural Network policy:
+
+$$
+\pi(a \mid s; \theta)
+$$
+
+Architecture:
+
+State (5)
+   ↓
+Dense Layer (128)
+   ↓
+Dense Layer (128)
+   ↓
+Action logits (3)
+
+The logits are converted to probabilities via Softmax.
+
+**Softmax Policy**
+
+The probability of selecting action 
+𝑎
+a is:
+
+$$
+P(a \mid s) = \frac{e^{z_a}}{\sum_j e^{z_j}}
+$$
+
+Where:
+
+- $z_a$ = Network output (logit) for action $a$
+- $P(a \mid s)$ = Probability of selecting action $a$ given state $s$
+- $\sum_j e^{z_j}$ = Sum of exponentials of logits for all actions
+- The resulting probabilities sum to $1$
+
+Example:
+
+| Action | Probability |
+|-------|-------------|
+| HOLD  | 0.55 |
+| BUY   | 0.30 |
+| SELL  | 0.15 |
+
+The agent samples from this distribution during training.
+
+Policy Gradient (REINFORCE)
+
+The policy parameters 
+𝜃
+θ are updated using policy gradient.
+
+The objective is to maximize expected return:
+
+$$
+J(\theta) = \mathbb{E}_{\pi_\theta}[G_t]
+$$
+
+The gradient of the objective is:
+
+$$
+\nabla J(\theta) = \mathbb{E}[\nabla \log \pi_\theta(a_t \mid s_t) \, G_t]
+$$
+
+This means:
+
+* If an action produced high reward, increase its probability.
+* If an action produced low reward, decrease its probability.
+
+**Discounted Return**
+
+Future rewards are discounted:
+
+$$
+G_t = r_t + \gamma r_{t+1} + \gamma^2 r_{t+2}
+$$
+
+Where:
+
+- **$G_t$** = Return starting at time step $t$  
+- **$r_t$** = Reward at time step $t$  
+- **$\gamma$** = Discount factor $(0 \leq \gamma \leq 1)$  
+- **$\gamma^2 r_{t+2}$** = Future reward discounted twice
+- $\gamma = 0.99$ — Discount factor
+
+Example
+
+Rewards = [1, 0, 2]
+
+Return at t=0
+
+G0 = 1 + 0.99*0 + 0.99²*2
+
+**Variance Reduction using Baseline**
+
+Policy gradients suffer from high variance.
+
+To reduce variance, we subtract a baseline value function.
+
+Advantage function:
+
+$$
+A_t = G_t - V(s_t)
+$$
+
+Where:
+
+- **$A_t$** = Advantage at time step $t$  
+- **$G_t$** = Observed return  
+- **$V(s_t)$** = Predicted value of state $s_t$
+
+If:
+
+A > 0 → action was better than expected
+
+A < 0 → action was worse than expected
+
+This stabilizes training.
+
+**Actor-Critic Structure**
+
+| Component        | Role  |
+|------------------|-------|
+| Policy Network   | Actor |
+| Value Network    | Critic |
+
+**Critic (Value Function)**
+
+The critic estimates the value function:
+
+$$
+V(s) = \mathbb{E}[G_t \mid s_t = s]
+$$
+
+Where:
+
+- **$V(s)$** = Estimated value of state $s$  
+- **$\mathbb{E}$** = Expected value  
+- **$G_t$** = Observed return from time step $t$  
+- **$s_t$** = State at time step $t$
+
+---
+
+**Critic Training**
+
+The critic is trained using **Mean Squared Error (MSE)** between the predicted value and the observed return.
+
+$$
+Loss = (V(s) - G_t)^2
+$$
+
+Where:
+
+- **$Loss$** = Training loss for the critic  
+- **$V(s)$** = Predicted value of state $s$  
+- **$G_t$** = Observed return
+
+**Reward Design**
+
+Trading rewards are carefully shaped.
+
+**SELL reward**
+
+Reward equals realized profit.
+
+Example
+
+Buy price = $100
+
+Sell price = $110
+
+PnL = +10%
+
+Reward also includes duration bonus.
+
+$$
+Reward = PnL \times DurationBonus
+$$
+
+Where:
+
+- **$Reward$** = Final reward given to the agent  
+- **$PnL$** = Profit and Loss from the trade  
+- **$DurationBonus$** = Bonus factor based on how long the trade was held
+
+This encourages holding profitable positions longer.
+
+**HOLD reward**
+
+When holding a position:
+
+Reward = price change
+
+Example
+
+| Price | Next Price | Reward |
+|------|------------|--------|
+| 100  | 101        | +0.01  |
+| 100  | 99         | −0.01  |
+
+**Loss Penalty**
+
+If unrealized loss exceeds 2%, the agent receives a penalty.
+
+This teaches the agent to:
+
+cut losing trades quickly
+
+**Exploration using Entropy Bonus**
+
+To avoid premature convergence, an entropy bonus is added.
+
+$$
+Loss = -\log \pi(a \mid s) \, A + \beta H(\pi)
+$$
+
+Where:
+
+- **$\pi(a \mid s)$** = Policy probability of taking action $a$ in state $s$  
+- **$A$** = Advantage value  
+- **$H(\pi)$** = Entropy of the policy (encourages exploration)  
+- **$\beta = 0.03$** = Entropy regularization coefficient
+
+High entropy encourages exploration of actions.
+
+Action Masking
+
+Invalid actions are prevented.
+
+Examples:
+
+| State            | Allowed Actions |
+|------------------|-----------------|
+| No position      | HOLD, BUY       |
+| Holding stock    | HOLD, SELL      |
+| Cooldown active  | HOLD only       |
+
+This prevents illegal trades.
+
+**Cooldown Constraint**
+
+After every trade:
+
+cooldown = 10 steps
+
+This prevents high-frequency over-trading.
+
+**Training Configuration**
+
+| Parameter           | Value |
+|---------------------|-------|
+| Episodes            | 300   |
+| Steps per episode   | 120   |
+| Discount factor     | 0.99  |
+| Policy LR           | 3e-4  |
+| Value LR            | 8e-4  |
+
+Each episode simulates 120 trading days.
+
+**Evaluation Strategy**
+
+During training:
+
+Action ~ π(a|s)
+
+During evaluation:
+
+Action = argmax π(a|s)
+
+This produces a deterministic trading strategy.
+
+
