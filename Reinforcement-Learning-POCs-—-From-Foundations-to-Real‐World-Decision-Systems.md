@@ -1813,3 +1813,183 @@ Key capabilities:
 2. Bernoulli policies are ideal for binary decisions
 3. GAE improves policy gradient efficiency
 4. Reward design is critical in fraud detection
+
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+
+## POC-08: Reward Curve Visualization & Evaluation — Fraud Detection using PPO
+
+**Overview**
+
+This POC demonstrates the application of Proximal Policy Optimization (PPO) for fraud detection. Unlike traditional classifiers that minimize cross-entropy loss, PPO formulates fraud detection as a reinforcement learning problem, where the agent learns to take actions that maximize business-aligned rewards.
+
+Key objectives:
+
+* Detect fraud with priority.
+* Visualize **reward convergence**.
+* Evaluate policy performance using precision, recall, F1, and accuracy.
+
+A synthetic fraud dataset is used to enable controlled experimentation and avoid privacy concerns.
+
+**Characteristics:**
+* Samples: 6,000
+* Features: 20
+* Informative features: 12 (carry predictive signal)
+* Redundant features: 4 (correlated noise)
+* Fraud rate: 8% (to mimic realistic class imbalance)
+
+Key point: Using a synthetic dataset allows us to define the fraud imbalance explicitly, which is critical for evaluating reward-sensitive RL models.
+
+**PPO Policy Network**
+
+The policy network outputs a probability distribution over actions (fraud or legitimate) instead of deterministic class labels.
+
+Architecture:
+
+* Input layer: 20 features
+* Dense hidden layers: 64 → 32 neurons with ReLU activations
+* Output layer: 2 neurons with Softmax (produces probabilities)
+
+Why Softmax?
+
+To generate a stochastic policy, which PPO requires.
+
+Each output represents the probability of selecting each class (legitimate or fraud).
+
+**Reward Function**
+
+PPO uses business-aligned rewards to train the agent. The reward is designed to penalize missing fraud more than false alarms.
+
+| Prediction      | Actual | Reward |
+|-----------------|--------|--------|
+| True Positive   | Fraud  | +6     |
+| True Negative   | Legit  | +2     |
+| False Positive  | Legit  | -4     |
+| False Negative  | Fraud  | -10    |
+
+Mathematical Representation:
+
+$$
+R(a, y) =
+\begin{cases}
++6, & \text{if } a=1 \wedge y=1 \ (\text{True Positive}) \\
++2, & \text{if } a=0 \wedge y=0 \ (\text{True Negative}) \\
+-4, & \text{if } a=1 \wedge y=0 \ (\text{False Positive}) \\
+-10, & \text{if } a=0 \wedge y=1 \ (\text{False Negative})
+\end{cases}
+$$
+
+Where:
+
+- **$a$** = Action taken by the agent (1 = Block, 0 = Allow)  
+- **$y$** = Actual label (1 = Fraud, 0 = Legit)  
+- **$R(a,y)$** = Reward received
+
+Interpretation:
+
+* True positives are highly rewarded → catches fraud.
+* False negatives are heavily penalized → missing fraud is costly.
+* True negatives and false positives are secondary, reflecting real-world business trade-offs.
+
+**PPO Algorithm**
+
+It improves stability by clipping the policy update.
+
+Core concepts:
+1. Stochastic Policy: Agent samples actions based on probabilities.
+2. Advantage Function: Measures how much better an action is than the baseline:
+
+$$
+A(s, a) = R(s, a) - \text{baseline}
+$$
+
+Where:
+
+- **$A(s, a)$** = Advantage of taking action $a$ in state $s$  
+- **$R(s, a)$** = Reward for taking action $a$ in state $s$  
+- **baseline** = Reference value (e.g., average reward or value function) used to reduce variance
+
+> * Here, baseline = mean reward (no critic used).
+> * Advantages are normalized to stabilize learning.
+
+3. Clipped Surrogate Objective: Prevents large policy updates:
+
+$$
+L_{CLIP} = \mathbb{E} \Big[ \min \big( r(\theta) A, \, \text{clip}(r(\theta), 1-\epsilon, 1+\epsilon) A \big) \Big]
+$$
+
+Where:
+
+- **$L_{CLIP}$** = Clipped policy loss  
+- **$r(\theta)$** = Probability ratio $\frac{\pi_{\theta}(a \mid s)}{\pi_{\theta_{old}}(a \mid s)}$  
+- **$A$** = Advantage  
+
+$$
+r(\theta) = \frac{\pi_{\theta}(a \mid s)}{\pi_{\text{old}}(a \mid s)}
+$$
+
+Where:
+
+- **$r(\theta)$** = Probability ratio at current time step  
+- **$\pi_{\theta}(a \mid s)$** = Current policy probability of action $a$ given state $s$  
+- **$\pi_{\text{old}}(a \mid s)$** = Previous (old) policy probability of the same action
+
+**Effect:**
+
+* Rewards stable updates
+* Avoids destructive large gradient steps
+
+**Reward Curve & Convergence**
+
+**Reward Tracking:**
+
+* Each episode produces a mean reward, reflecting overall policy performance.
+* A moving average smooths fluctuations to visualize trends.
+
+**Convergence Criteria:**
+
+* Compute standard deviation of rewards in last 20 episodes
+* If std < threshold (e.g., 5), the model is considered stable
+
+**Visualization Insights:**
+
+* Increasing moving average → learning is progressing
+* Plateau → convergence reached
+* High variance → unstable learning
+
+**Evaluation Metrics**
+
+After training, the policy is evaluated deterministically (argmax of probabilities).
+
+Metrics used:
+
+* Precision: How many detected frauds are actually fraud
+* Recall: How many real frauds are detected
+* F1-score: Harmonic mean of precision & recall
+* Accuracy: Overall correct predictions
+
+Example Results (Synthetic Dataset):
+
+| Metric    | Value |
+|-----------|-------|
+| Precision | 0.88  |
+| Recall    | 0.75  |
+| F1        | 0.81  |
+| Accuracy  | 0.92  |
+
+**Insight:**
+
+* High precision → fewer false alarms
+* Recall < precision → model prioritizes avoiding costly missed frauds
+
+**Key Learnings**
+
+* PPO effectively handles imbalanced datasets using reward shaping.
+* Business-aligned rewards ensure the model optimizes for financial impact, not just accuracy.
+* Reward curve analysis provides a diagnostic tool to monitor training stability.
+* Even without a critic network, PPO can learn robust policies in highly imbalanced scenarios.
+
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+
+
