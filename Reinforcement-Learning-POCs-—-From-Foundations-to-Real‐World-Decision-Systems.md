@@ -1346,3 +1346,470 @@ The RL policy learns to time entries and exits.
 * Baseline value functions reduce variance
 * Action masking prevents unrealistic trading
 
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+
+## POC-07: Fraud Detection using PPO with Bernoulli Policy
+
+**Overview**
+
+> This Proof-of-Concept demonstrates how Reinforcement Learning can solve a fraud detection problem using Proximal Policy Optimization (PPO).
+
+> Instead of treating fraud detection as a traditional classification task, we frame it as a sequential decision-making problem.
+
+For each transaction the RL agent must decide:
+
+| Action | Meaning            |
+|--------|--------------------|
+| 0      | Allow transaction  |
+| 1      | Block transaction  |
+
+The agent learns a policy that maximizes expected reward, where the reward reflects the cost of fraud vs customer friction.
+
+Problem Definition
+
+Goal
+
+Detect fraudulent transactions while minimizing false alarms.
+
+The agent observes transaction features and decides whether to allow or block the transaction.
+
+State representation:
+
+s = [amount, time_of_day, velocity, geo_risk, device_trust]
+
+These features simulate realistic fraud signals.
+
+**Reinforcement Learning Formulation**
+
+The fraud detection problem follows the Markov Decision Process (MDP) structure.
+
+**State**
+
+The state at time step *t* is represented as:
+
+s_t ∈ R^5
+
+This means the state vector contains **5 numerical features** describing the current transaction.
+
+**Where:**
+
+| Symbol | Meaning |
+|-------|--------|
+| s_t | State vector at time step *t* |
+| R^5 | Five-dimensional real-valued feature space |
+
+Each state consists of the following features:
+
+| Feature | Meaning |
+|--------|--------|
+| Amount | Transaction amount |
+| Time of day | Transaction time |
+| Velocity | Transaction frequency |
+| Geo risk | Geographic anomaly |
+| Device trust | Device reliability |
+
+**Action**
+
+Binary action:
+
+a ∈ {0,1}
+
+| Action | Meaning |
+|-------|---------|
+| 0 | Allow |
+| 1 | Block |
+
+
+**Bernoulli Policy**
+
+Because the action space is binary, the policy follows a Bernoulli distribution.
+
+Probability of blocking a transaction:
+
+$$
+\pi_\theta(a \mid s) = \text{Bernoulli}(p)
+$$
+
+Where:
+
+$$
+p = \sigma(z)
+$$
+
+- **p** – Probability of taking action 1 (Block).  
+- **σ(·)** – Sigmoid activation function.  
+- **z** – Output (logit) produced by the neural network.
+
+The sigmoid function converts the neural network **logits** into a probability value between **0 and 1**.
+
+Sigmoid Function
+
+$$
+y = \frac{1}{1 + e^{-x}}
+$$
+
+This function maps any real number to the range [0,1], which represents the probability of blocking the transaction.
+
+Example:
+
+| Logit | Probability |
+|------|-------------|
+| -2   | 0.12        |
+| 0    | 0.50        |
+| 2    | 0.88        |
+
+Actor-Critic Architecture
+
+The PPO agent consists of two neural networks.
+
+| Network | Role |
+|--------|------|
+| Actor  | Outputs action probability |
+| Critic | Estimates value function |
+
+**Actor Network**
+
+The actor represents the policy:
+
+$\pi_{\theta}(a \mid s)$
+
+Architecture:
+
+State (5 features)
+      ↓
+Dense Layer (64)
+      ↓
+Tanh
+      ↓
+Dense Layer (64)
+      ↓
+Tanh
+      ↓
+Output Logit
+      ↓
+Sigmoid → Bernoulli Policy
+
+
+Output:
+
+P(Block | state)
+
+**Critic Network**
+
+The critic estimates the state value function:
+
+$V(s)$
+
+**Definition**
+
+$V(s) = E[G_t \mid s_t = s]$
+
+This predicts the expected future reward from a given state.
+
+
+**Reward Function**
+
+Fraud detection is a cost-sensitive problem, so rewards are asymmetric.
+
+|| Outcome || Reward || Explanation ||
+| True Positive (fraud blocked) | +2.0 | Correctly stopped fraud |
+| True Negative (legit allowed) | +0.5 | Correct transaction |
+| False Negative (fraud allowed) | −2.0 | Most costly mistake |
+| False Positive (legit blocked) | −0.8 | Customer friction |
+
+Reward lookup:
+
+Reward = R(is_fraud, action)
+
+Future rewards are discounted using factor $\gamma$.
+
+The discounted return at time step $t$ is:
+
+$$
+G_t = r_t + \gamma r_{t+1} + \gamma^2 r_{t+2}
+$$
+
+Where:
+
+- **$G_t$** = Return starting at time step $t$  
+- **$r_t$** = Reward at time step $t$  
+- **$\gamma$** = Discount factor (0 ≤ γ ≤ 1)  
+- **$r_{t+1}, r_{t+2}$** = Future rewards discounted by γ and γ²
+
+Typical value:
+
+γ = 0.99
+
+This encourages the agent to consider long-term effects of decisions.
+
+**Generalised Advantage Estimation (GAE)**
+
+PPO uses Generalised Advantage Estimation to compute advantages.
+
+TD Error and Advantage Calculation
+
+**Step 1: Compute the TD Error**
+
+$$
+\delta_t = r_t + \gamma V(s_{t+1}) - V(s_t)
+$$
+
+Where:
+
+- **$\delta_t$** = Temporal Difference (TD) error at time step $t$  
+- **$r_t$** = Reward at time step $t$  
+- **$V(s_t)$** = Estimated value of current state $s_t$  
+- **$V(s_{t+1})$** = Estimated value of next state $s_{t+1}$  
+- **$\gamma$** = Discount factor
+
+
+**Step 2: Compute Advantage Recursively**
+
+$$
+A_t = \delta_t + \gamma \lambda A_{t+1}
+$$
+
+Where:
+
+- **$A_t$** = Advantage at time step $t$  
+- **$\lambda$** = GAE smoothing factor (0 ≤ λ ≤ 1)  
+- **$A_{t+1}$** = Advantage at next time step
+
+Where:
+
+| Parameter | Meaning                     |
+|-----------|-----------------------------|
+| γ         | Discount factor             |
+| λ         | Bias-variance trade-off     |
+
+Typical values:
+
+γ = 0.99
+
+λ = 0.95
+
+GAE reduces variance in policy gradients.
+
+**PPO Policy Update**
+
+PPO improves training stability by limiting how much the policy can change per update.
+
+Define the importance sampling ratio:
+
+$$
+r_t(\theta) = \frac{\pi_{\theta}(a_t \mid s_t)}{\pi_{\theta_{old}}(a_t \mid s_t)}
+$$
+
+Where:
+
+- **$r_t(\theta)$** = Probability ratio at time step $t$  
+- **$\pi_{\theta}(a_t \mid s_t)$** = Current policy probability of action $a_t$ given state $s_t$  
+- **$\pi_{\theta_{old}}(a_t \mid s_t)$** = Old policy probability of the same action
+
+
+**The clipped PPO objective is defined as:**
+
+$$
+L_{clip}(\theta) = \mathbb{E} \Big[ \min \big( r_t(\theta) A_t, \, \text{clip}(r_t(\theta), 1-\epsilon, 1+\epsilon) A_t \big) \Big]
+$$
+
+Where:
+
+- **$L_{clip}(\theta)$** = Clipped PPO loss  
+- **$r_t(\theta)$** = Probability ratio $\frac{\pi_{\theta}(a_t \mid s_t)}{\pi_{\theta_{old}}(a_t \mid s_t)}$  
+- **$A_t$** = Advantage at time step $t$  
+- **$\epsilon$** = Clipping parameter (typically small, e.g., 0.1–0.3)  
+- **clip(x, 1-\epsilon, 1+\epsilon)** = Clips $x$ to be within $[1-\epsilon, 1+\epsilon]$
+
+Where:
+
+ε = 0.2
+
+Clipping prevents large policy updates.
+
+**Value Function Loss**
+
+The critic is trained using Mean Squared Error.
+
+$$
+LVF = (V(s) - R)^2
+$$
+
+Where:
+
+- **$LVF$** = Loss for the value function (critic)  
+- **$V(s)$** = Predicted value of state $s$  
+- **$R$** = Observed return
+
+This helps the critic accurately estimate expected returns.
+
+
+**Entropy Bonus**
+
+To encourage exploration, PPO adds an entropy bonus.
+
+$$
+L_{entropy} = H(\pi)
+$$
+
+Where:
+
+- **$L_{entropy}$** = Entropy loss  
+- **$H(\pi)$** = Entropy of the policy $\pi$ (encourages exploration)
+
+Where entropy is:
+
+$$
+H(p) = -p \log p - (1 - p) \log (1 - p)
+$$
+
+Where:
+
+- **$H(p)$** = Entropy of the Bernoulli distribution  
+- **$p$** = Probability of action 1
+
+Higher entropy means the agent is less certain about actions, encouraging exploration.
+
+**Total PPO Loss**
+
+The full training objective is:
+
+$$
+L = -L_{clip} + c_1 L_{VF} - c_2 H(\pi)
+$$
+
+Where:
+
+- **$L$** = Total loss for PPO  
+- **$L_{clip}$** = Clipped policy loss  
+- **$L_{VF}$** = Value function loss  
+- **$H(\pi)$** = Policy entropy  
+- **$c_1, c_2$** = Coefficients balancing value and entropy terms
+
+| Parameter | Meaning           |
+|-----------|-----------------|
+| $c_1$     | Value loss weight |
+| $c_2$     | Entropy weight    |
+
+Typical values:
+
+value loss coef = 0.5
+
+entropy coef = 0.03
+
+**Neural Network Initialization**
+
+The model uses orthogonal initialization.
+
+Benefits:
+
+* Stabilizes gradient flow
+* Reduces training variance
+* Improves convergence speed
+
+**Gradient Clipping**
+
+To prevent unstable updates, gradients are clipped.
+
+$$
+\|g\| \leq 0.5
+$$
+
+Where:
+
+- **$g$** = Gradient vector  
+- The norm of the gradient is clipped to **0.5** to stabilize training.
+
+This prevents exploding gradients.
+
+**Training Configuration**
+
+| Parameter      | Value  |
+|----------------|--------|
+| Episodes       | 400    |
+| Batch size     | 512    |
+| PPO epochs     | 5      |
+| Mini batch     | 128    |
+| Actor LR       | 3e-4   |
+| Critic LR      | 1e-3   |
+| Discount γ     | 0.99   |
+| GAE λ          | 0.95   |
+
+**Threshold Tuning**
+
+The policy outputs a probability of blocking:
+
+P(block | state)
+
+Instead of using a fixed threshold of 0.5, we tune it to maximize F1 score.
+
+Classification rule:
+
+Block if probability ≥ threshold
+
+Threshold is chosen using validation data.
+
+
+**Evaluation Metrics**
+
+Performance is measured using:
+
+| Metric    | Meaning                                           |
+|-----------|---------------------------------------------------|
+| Precision | How many blocked transactions were truly fraud    |
+| Recall    | How many fraud transactions were detected         |
+| F1 Score  | Balance of precision and recall                   |
+| Accuracy  | Overall classification accuracy                   |
+
+F1 score formula:
+
+$$
+F1 = \frac{2 \cdot P \cdot R}{P + R}
+$$
+
+Where:
+
+- **$P$** = Precision  
+- **$R$** = Recall
+
+Where:
+
+P = Precision
+R = Recall
+
+**Example Inference Output**
+
+Example prediction:
+
+Amount: $2400
+
+Time: 02:15
+
+Velocity: High
+
+Geo Risk: High
+
+Device Trust: Low
+
+
+P(Block) = 0.91
+
+Action = BLOCK
+
+Correct decision → fraud prevented.
+
+This experiment shows how RL can be applied to fraud detection systems.
+
+Key capabilities:
+
+* Learning probabilistic fraud policies
+* Handling imbalanced datasets
+* Optimizing business cost functions
+* Using PPO for stable policy learning
+
+**Key Takeaways**
+
+1. PPO is highly stable for policy optimization
+2. Bernoulli policies are ideal for binary decisions
+3. GAE improves policy gradient efficiency
+4. Reward design is critical in fraud detection
