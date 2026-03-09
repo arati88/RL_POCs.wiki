@@ -1305,4 +1305,44 @@ Action = argmax π(a|s)
 
 This produces a deterministic trading strategy.
 
+**Benchmark: Buy and Hold**
+
+Performance is compared to a Buy & Hold strategy.
+
+Buy & Hold return:
+
+$$
+Return = \frac{P_{final} - P_{initial}}{P_{initial}}
+$$
+
+Alpha is:
+
+$$
+\alpha = Return_{RL} - Return_{BuyHold}
+$$
+
+Example Trading Output
+
+Example evaluation log:
+
+Step 32 | BUY @ $103.25
+
+Step 54 | SELL @ $110.70 | held 22 steps
+
+Example results:
+
+Policy NN : $12,400 (+24%)
+
+Buy & Hold: $11,100 (+11%)
+
+Alpha: +13%
+
+The RL policy learns to time entries and exits.
+
+**Key Takeaways**
+
+* Policy gradient methods scale better than Q-tables for continuous states
+* Reward design is critical in financial RL
+* Baseline value functions reduce variance
+* Action masking prevents unrealistic trading
 
